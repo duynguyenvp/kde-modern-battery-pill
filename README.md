@@ -16,7 +16,8 @@ Widget hiển thị pin dạng viên thuốc hiện đại cho KDE Plasma 6 vớ
 
 - **Thanh pin dạng viên thuốc (Modern Battery Pill):**
   - Hiển thị mức pin trực quan với hiệu ứng chuyển động mượt mà; hỗ trợ chọn vị trí hiển thị % pin (**bên trong**, **phía trước** hoặc **phía sau** thanh pin).
-  - Tùy chỉnh linh hoạt: bật/tắt ký hiệu `%`, núm đầu cực pin bên phải, tự động co giãn độ rộng theo nội dung hoặc cố định kích thước, chiều cao, bo góc và độ dày viền.
+  - Tùy chỉnh linh hoạt: bật/tắt ký hiệu `%`, núm đầu cực pin, tự động co giãn độ rộng theo nội dung hoặc cố định kích thước, chiều cao, bo góc và độ dày viền.
+  - **Hỗ trợ thanh taskbar dọc (Vertical Panel):** tự động chuyển sang bố cục viên pin đứng gọn gàng (mức pin tăng từ dưới lên, hỗ trợ vị trí `%` bên trong / phía trên / phía dưới) và tự co cỡ chữ vừa chiều rộng panel.
 - **Biểu tượng sạc & cắm nguồn tùy biến (Charging & AC Plugged Icons):**
   - Tách riêng icon cho trạng thái **đang sạc** và **đang cắm nguồn AC** (mặc định dùng icon SVG [`icons/plug-horizontal.svg`](icons/plug-horizontal.svg) giữ nguyên màu gốc).
   - Hỗ trợ preset có sẵn, tên KDE icon theme, ký tự/emoji, hoặc chọn file ảnh/vector tùy chỉnh (`SVG`, `PNG`, `WebP`, `ICO`...) kèm tùy chọn nhuộm màu icon theo màu chữ.

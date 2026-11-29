@@ -4,10 +4,14 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
 import "i18n.js" as I18n
 
 KCM.SimpleKCM {
     id: configPage
+
+    readonly property bool isVerticalPanel: Plasmoid.formFactor === PlasmaCore.Types.Vertical
 
     property string cfg_language: "auto"
     property string cfg_percentagePosition: "inside"
@@ -260,6 +264,7 @@ KCM.SimpleKCM {
         QQC2.SpinBox {
             id: fontSizeSpin
             Kirigami.FormData.label: configPage.tr("fontSizeLabel")
+            enabled: !configPage.isVerticalPanel
             from: 8
             to: 28
         }

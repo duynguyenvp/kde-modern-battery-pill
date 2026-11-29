@@ -342,10 +342,18 @@ PlasmoidItem {
     // ==================== COMPACT (TASKBAR) ====================
     compactRepresentation: Item {
         id: compactItem
-        Layout.minimumWidth: compactRow.implicitWidth + 8
-        Layout.preferredWidth: compactRow.implicitWidth + 8
-        Layout.minimumHeight: Math.max(root.cfgPillHeight, root.cfgChargingIconSize) + 4
-        Layout.fillHeight: true
+
+        readonly property bool isVertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+
+        Layout.minimumWidth: isVertical ? 0 : compactRow.implicitWidth + 8
+        Layout.preferredWidth: isVertical ? -1 : compactRow.implicitWidth + 8
+        Layout.fillWidth: isVertical
+
+        Layout.minimumHeight: isVertical
+            ? compactColumn.implicitHeight + 8
+            : Math.max(root.cfgPillHeight, root.cfgChargingIconSize) + 4
+        Layout.preferredHeight: isVertical ? compactColumn.implicitHeight + 8 : -1
+        Layout.fillHeight: !isVertical
 
         MouseArea {
             anchors.fill: parent
@@ -354,8 +362,10 @@ PlasmoidItem {
             onClicked: root.expanded = !root.expanded
         }
 
+        // Horizontal taskbar layout
         RowLayout {
             id: compactRow
+            visible: !compactItem.isVertical
             anchors.centerIn: parent
             spacing: 6
 
@@ -481,6 +491,161 @@ PlasmoidItem {
                 font.italic: root.cfgFontItalic
                 color: root.effectiveTextColor
                 verticalAlignment: Text.AlignVCenter
+                style: root.cfgTextOutline ? Text.Outline : Text.Normal
+                styleColor: root.outlineColorFor(root.effectiveTextColor, 0.35)
+            }
+        }
+
+        // Vertical taskbar layout
+        ColumnLayout {
+            id: compactColumn
+            visible: compactItem.isVertical
+            anchors.centerIn: parent
+            width: Math.max(0, compactItem.width - 4)
+            spacing: 3
+
+            // Percentage text ABOVE pill
+            Text {
+                visible: root.cfgPosition === "before"
+                Layout.fillWidth: true
+                text: root.percentLabel
+                font.family: root.cfgFontFamily
+                font.pixelSize: root.cfgFontSize
+                font.weight: root.cfgFontWeight
+                font.italic: root.cfgFontItalic
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 7
+                color: root.effectiveTextColor
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideNone
+                style: root.cfgTextOutline ? Text.Outline : Text.Normal
+                styleColor: root.outlineColorFor(root.effectiveTextColor, 0.35)
+            }
+
+            // Vertical pill battery container
+            Item {
+                id: verticalPillWrapper
+                Layout.alignment: Qt.AlignHCenter
+
+                readonly property real availableWidth: Math.max(14, compactColumn.width - 8)
+                readonly property real targetWidth: root.cfgPosition === "inside"
+                    ? Math.min(24, Math.max(18, root.cfgPillHeight))
+                    : Math.min(18, Math.max(14, Math.round(root.cfgPillHeight * 0.78)))
+                readonly property real computedPillWidth: Math.max(
+                    root.cfgPosition === "inside" ? 16 : 14,
+                    Math.min(targetWidth, availableWidth)
+                )
+                readonly property real computedPillHeight: root.cfgPosition === "inside"
+                    ? Math.max(24, Math.min(Math.round(root.cfgPillWidth * 0.58), 34))
+                    : Math.max(20, Math.min(Math.round(root.cfgPillWidth * 0.48), 28))
+
+                implicitWidth: computedPillWidth
+                implicitHeight: computedPillHeight + (root.cfgShowBatteryNub ? 3 : 0)
+
+                // Battery terminal nub on top
+                Rectangle {
+                    id: verticalPillNub
+                    visible: root.cfgShowBatteryNub
+                    anchors.top: parent.top
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.max(5, verticalPillBody.width * 0.40)
+                    height: 2
+                    radius: 1
+                    color: root.effectiveBorderColor
+                }
+
+                // Main vertical pill body
+                Rectangle {
+                    id: verticalPillBody
+                    anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: verticalPillWrapper.computedPillWidth
+                    height: verticalPillWrapper.computedPillHeight
+                    radius: Math.min(root.cfgPillRadius, width / 2)
+                    color: root.effectiveBgColor
+                    border.color: root.effectiveBorderColor
+                    border.width: root.cfgBorderWidth
+                    clip: true
+
+                    // Inner fill bar (grows bottom -> top)
+                    Rectangle {
+                        id: verticalPillFill
+                        readonly property real inset: root.cfgBorderWidth > 0 ? root.cfgBorderWidth + 0.5 : 0
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: inset
+                        height: Math.max(0, (parent.height - inset * 2) * Math.max(0, Math.min(100, root.capacity)) / 100.0)
+                        radius: Math.max(0, verticalPillBody.radius - inset)
+                        color: root.activeFillColor
+
+                        Behavior on height {
+                            NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+                        }
+                        Behavior on color {
+                            ColorAnimation { duration: 220 }
+                        }
+                    }
+
+                    // Content inside vertical pill (when percentagePosition === "inside")
+                    Column {
+                        anchors.centerIn: parent
+                        width: Math.max(0, verticalPillBody.width - 4)
+                        spacing: 1
+                        visible: root.cfgPosition === "inside"
+
+                        PowerStatusIcon {
+                            visible: root.cfgShowChargingIcon && root.pluggedIn
+                            iconValue: root.currentPowerIcon
+                            iconSize: Math.max(8, Math.min(root.cfgChargingIconSize, Math.round(verticalPillBody.width * 0.44)))
+                            iconColor: root.effectiveTextColor
+                            useOutline: root.cfgTextOutline
+                            anchors.horizontalCenter: parent.horizontalCenter
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: root.percentLabel
+                            font.family: root.cfgFontFamily
+                            font.pixelSize: Math.min(root.cfgFontSize, Math.max(8, Math.round(verticalPillBody.width * 0.42)))
+                            font.weight: root.cfgFontWeight
+                            font.italic: root.cfgFontItalic
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: 7
+                            color: root.effectiveTextColor
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideNone
+                            style: root.cfgTextOutline ? Text.Outline : Text.Normal
+                            styleColor: root.outlineColorFor(root.effectiveTextColor, 0.47)
+                        }
+                    }
+
+                    // Charging/AC icon inside pill when percentage is before or after
+                    PowerStatusIcon {
+                        anchors.centerIn: parent
+                        visible: root.cfgPosition !== "inside" && root.cfgShowChargingIcon && root.pluggedIn
+                        iconValue: root.currentPowerIcon
+                        iconSize: Math.max(9, Math.min(root.cfgChargingIconSize, Math.round(verticalPillBody.width * 0.55)))
+                        iconColor: root.effectiveTextColor
+                        useOutline: root.cfgTextOutline
+                    }
+                }
+            }
+
+            // Percentage text BELOW pill (supports both "after" and legacy "beside")
+            Text {
+                visible: root.cfgPosition === "after" || root.cfgPosition === "beside"
+                Layout.fillWidth: true
+                text: root.percentLabel
+                font.family: root.cfgFontFamily
+                font.pixelSize: root.cfgFontSize
+                font.weight: root.cfgFontWeight
+                font.italic: root.cfgFontItalic
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 7
+                color: root.effectiveTextColor
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideNone
                 style: root.cfgTextOutline ? Text.Outline : Text.Normal
                 styleColor: root.outlineColorFor(root.effectiveTextColor, 0.35)
             }

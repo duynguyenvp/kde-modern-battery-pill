@@ -16,7 +16,8 @@ A modern pill-shaped battery widget for KDE Plasma 6 displaying power draw/charg
 
 - **Modern Battery Pill Bar:**
   - Visually displays the battery level with smooth animations; supports placing the percentage label **inside**, **before**, or **after** the battery bar.
-  - Flexible customization: toggle the `%` symbol and right-side battery terminal nub, auto-fit width to content or use a fixed size, and adjust height, corner radius, and border thickness.
+  - Flexible customization: toggle the `%` symbol and battery terminal nub, auto-fit width to content or use a fixed size, and adjust height, corner radius, and border thickness.
+  - **Vertical Panel Support:** automatically switches to a compact vertical battery pill (fill grows bottom-to-top, supporting `%` inside / above / below) and auto-fits text to the panel width.
 - **Customizable Charging & AC Plugged Icons:**
   - Separate icons for **charging** and **AC plugged (not charging)** states (defaults to the bundled SVG icon [`icons/plug-horizontal.svg`](icons/plug-horizontal.svg) preserving its original colors).
   - Supports built-in presets, KDE icon theme names, text/emoji characters, or custom image/vector files (`SVG`, `PNG`, `WebP`, `ICO`, etc.) with optional tinting to match text color.
