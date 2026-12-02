@@ -27,7 +27,10 @@ zip -r "$OUT_FILE" . \
     -x ".git/*" \
     -x ".gitignore" \
     -x ".DS_Store" \
-    -x "*.sh" \
+    -x "build.sh" \
+    -x "install.sh" \
+    -x "uninstall.sh" \
+    -x "update.sh" \
     -x "*.plasmoid" \
     -x "README*.md"
 

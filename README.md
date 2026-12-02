@@ -25,8 +25,12 @@ Widget hiển thị pin dạng viên thuốc hiện đại cho KDE Plasma 6 vớ
   - Tùy chỉnh font chữ, cỡ chữ, độ đậm (`300`–`800`), in nghiêng và viền bóng chữ để tăng độ tương phản.
   - Cấu hình màu riêng cho từng trạng thái (bình thường, đang sạc/AC, pin yếu kèm ngưỡng cảnh báo %), màu nền thanh pin, màu viền và màu chữ.
 - **Thông số pin chi tiết & Power Profiles:**
-  - Popup hiển thị trạng thái nguồn, công suất sạc/tiêu thụ (`W`), thời gian ước tính tới đầy/còn lại, sức khỏe pin (`%`), dung lượng (`Wh`), số chu kỳ sạc và điện áp (`V`).
+  - Popup hiển thị trạng thái nguồn (phân biệt rõ **Đã đầy** và **Ngưng sạc**), công suất sạc/tiêu thụ (`W`), thời gian ước tính tới đầy/còn lại, sức khỏe pin (`%`), dung lượng (`Wh`), số chu kỳ sạc và điện áp (`V`).
   - Tích hợp chuyển đổi nhanh chế độ hiệu năng (**Power Saver** / **Balanced** / **Performance**) trực tiếp qua D-Bus (`UPower` / `power-profiles-daemon`).
+- **Quản lý nguồn tích hợp (Power Management — AC & Battery):**
+  - Có sẵn cả trong **Popup** (mở rộng nhanh bằng nút icon cờ lê cạnh *Power Profile*) lẫn trang **Power Management** riêng trong cửa sổ cấu hình widget.
+  - 2 tab riêng biệt cho **Cắm sạc (On AC)** và **Dùng pin (On Battery)**, đồng bộ trực tiếp 2 chiều với KDE PowerDevil (`~/.config/powerdevilrc`) cho 3 thiết lập: **Khi gập nắp máy**, **Khi bấm nút nguồn**, và **Thời gian tắt màn hình**.
+  - **Tùy chọn gập nắp độc quyền của widget — Khóa & tắt màn hình (máy vẫn chạy):** đặt PowerDevil về `Do nothing` và tự động chạy một `systemd --user` service gọn nhẹ (không cần `sudo`, 0% CPU) lắng nghe sự kiện nắp máy từ `UPower` để khóa màn hình và tắt màn (`kscreen-doctor --dpms off`) ngay khi gập nắp mà không ảnh hưởng phím tắt khóa màn hình (`Super + L`). Tự động dọn sạch service khi tắt tùy chọn hoặc khi chạy `./uninstall.sh`.
 - **Song ngữ Anh / Việt (English & Vietnamese):**
   - Mặc định tự động nhận diện ngôn ngữ hệ điều hành, tự động fallback sang tiếng Anh nếu hệ điều hành dùng ngôn ngữ khác.
   - Có thể chọn thủ công Tiếng Việt hoặc English trong phần cài đặt.

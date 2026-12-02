@@ -65,6 +65,122 @@ PlasmoidItem {
     readonly property bool cfgUseCustomTextColor: plasmoid.configuration.useCustomTextColor
     readonly property color cfgTextColor: plasmoid.configuration.textColor || "#ffffff"
     readonly property int cfgIntervalMs: Math.max(1000, (plasmoid.configuration.updateIntervalSec || 3) * 1000)
+    readonly property bool cfgShowPowerControlsInPopup: plasmoid.configuration.showPowerControlsInPopup
+
+    // System Power Management (PowerDevil + custom lid handler) state
+    property bool powerAdvancedExpanded: false
+    property int powerTab: 0 // 0 = AC, 1 = Battery
+    property bool powerSettingsLoaded: false
+    property int pmAcLid: 1
+    property int pmAcBtn: 16
+    property int pmAcScreenOffSec: 600
+    property int pmBatLid: 1
+    property int pmBatBtn: 16
+    property int pmBatScreenOffSec: 300
+    property string pmServiceStatus: "inactive"
+
+    readonly property string pmActiveProfileKey: powerTab === 0 ? "AC" : "Battery"
+    readonly property int pmCurLid: powerTab === 0 ? pmAcLid : pmBatLid
+    readonly property int pmCurBtn: powerTab === 0 ? pmAcBtn : pmBatBtn
+    readonly property int pmCurScreenOffSec: powerTab === 0 ? pmAcScreenOffSec : pmBatScreenOffSec
+
+    readonly property string powerScriptPath: {
+        var u = Qt.resolvedUrl("../scripts/power-manager.sh").toString()
+        if (u.startsWith("file://")) u = decodeURIComponent(u.slice(7))
+        return u
+    }
+
+    function shellQuote(s) {
+        return "'" + String(s).replace(/'/g, "'\\''") + "'"
+    }
+
+    function refreshPowerSettings() {
+        var cmd = "bash " + shellQuote(powerScriptPath) + " read"
+        powerSettingsRunner.connectSource(cmd)
+    }
+
+    function applyPowerSetting(profile, key, value) {
+        var cmd = "bash " + shellQuote(powerScriptPath) + " set " + profile + " " + key + " " + value
+        powerSettingsRunner.connectSource(cmd)
+    }
+
+    function parsePowerSettingsOutput(raw) {
+        var line = (raw || "").trim()
+        if (!line) return
+        var parts = line.split("|")
+        if (parts.length < 9) return
+
+        root.pmAcLid = parseInt(parts[0], 10)
+        root.pmAcBtn = parseInt(parts[1], 10)
+        root.pmAcScreenOffSec = (parts[2] === "true") ? (parseInt(parts[3], 10) || 600) : 0
+
+        root.pmBatLid = parseInt(parts[4], 10)
+        root.pmBatBtn = parseInt(parts[5], 10)
+        root.pmBatScreenOffSec = (parts[6] === "true") ? (parseInt(parts[7], 10) || 300) : 0
+
+        root.pmServiceStatus = parts[8] || "inactive"
+        root.powerSettingsLoaded = true
+    }
+
+    readonly property var pmLidModel: [
+        { value: -1, text: tr("lidCustomLockOffShort") },
+        { value: 0,  text: tr("actionDoNothing") },
+        { value: 1,  text: tr("actionSleep") },
+        { value: 2,  text: tr("actionHibernate") },
+        { value: 8,  text: tr("actionShutdown") },
+        { value: 32, text: tr("actionLockScreen") },
+        { value: 64, text: tr("actionTurnOffScreen") }
+    ]
+
+    readonly property var pmPowerBtnModel: [
+        { value: 0,  text: tr("actionDoNothing") },
+        { value: 1,  text: tr("actionSleep") },
+        { value: 2,  text: tr("actionHibernate") },
+        { value: 8,  text: tr("actionShutdown") },
+        { value: 16, text: tr("actionPromptLogout") },
+        { value: 32, text: tr("actionLockScreen") },
+        { value: 64, text: tr("actionTurnOffScreen") }
+    ]
+
+    function buildScreenOffModel(currentSec) {
+        var presets = [0, 60, 120, 180, 300, 600, 900, 1200, 1800, 3600]
+        if (currentSec > 0 && presets.indexOf(currentSec) === -1) {
+            presets.push(currentSec)
+            presets.sort(function(a, b) { return a - b })
+        }
+        var items = []
+        for (var i = 0; i < presets.length; i++) {
+            var s = presets[i]
+            if (s === 0) {
+                items.push({ value: 0, text: tr("screenOffNever") })
+            } else if (s % 60 === 0) {
+                items.push({ value: s, text: (s / 60) + " " + tr("minutesUnit") })
+            } else {
+                items.push({ value: s, text: s + " " + tr("secondsUnit") })
+            }
+        }
+        return items
+    }
+
+    readonly property var pmCurScreenOffModel: buildScreenOffModel(pmCurScreenOffSec)
+
+    function indexForValue(modelArr, val) {
+        for (var i = 0; i < modelArr.length; i++) {
+            if (modelArr[i].value === val) return i
+        }
+        return 0
+    }
+
+    onExpandedChanged: {
+        if (expanded && cfgShowPowerControlsInPopup) {
+            powerTab = pluggedIn ? 0 : 1
+            if (powerAdvancedExpanded) {
+                refreshPowerSettings()
+            }
+        } else if (!expanded) {
+            powerAdvancedExpanded = false
+        }
+    }
 
     readonly property bool isCharging: status === "Charging"
     readonly property bool isDischarging: status === "Discharging"
@@ -106,8 +222,11 @@ PlasmoidItem {
 
     readonly property string statusBadgeText: {
         if (isCharging) return tr("statusCharging")
-        if (pluggedIn && (status === "Full" || status === "Not charging" || capacity >= 99)) {
+        if (pluggedIn && (status === "Full" || capacity >= 99)) {
             return tr("statusPluggedFullBadge")
+        }
+        if (pluggedIn && status === "Not charging") {
+            return tr("statusPluggedNotChargingBadge")
         }
         if (pluggedIn) return tr("statusPlugged")
         if (isDischarging) return tr("statusDischarging")
@@ -116,8 +235,11 @@ PlasmoidItem {
 
     readonly property string statusFullText: {
         if (isCharging) return tr("statusCharging")
-        if (pluggedIn && (status === "Full" || status === "Not charging" || capacity >= 99)) {
+        if (pluggedIn && (status === "Full" || capacity >= 99)) {
             return tr("statusPluggedFull")
+        }
+        if (pluggedIn && status === "Not charging") {
+            return tr("statusPluggedNotCharging")
         }
         if (pluggedIn) return tr("statusPlugged")
         if (isDischarging) return tr("statusDischarging")
@@ -327,6 +449,18 @@ PlasmoidItem {
         onNewData: function(sourceName, data) {
             disconnectSource(sourceName)
             batteryPoller.connectSource(root.pollCommand)
+        }
+    }
+
+    Plasma5Support.DataSource {
+        id: powerSettingsRunner
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(sourceName, data) {
+            if (data["stdout"]) {
+                root.parsePowerSettingsOutput(data["stdout"])
+            }
+            disconnectSource(sourceName)
         }
     }
 
@@ -655,13 +789,14 @@ PlasmoidItem {
     // ==================== FULL (POPUP) ====================
     fullRepresentation: Item {
         id: fullRoot
-        implicitWidth: 336
+        implicitWidth: 352
         implicitHeight: contentCol.implicitHeight + 28
-        Layout.minimumWidth: 320
+        Layout.minimumWidth: 332
         Layout.preferredWidth: implicitWidth
-        Layout.maximumWidth: 360
+        Layout.maximumWidth: 380
         Layout.minimumHeight: implicitHeight
         Layout.preferredHeight: implicitHeight
+        Layout.maximumHeight: implicitHeight
         clip: true
 
         QQC2.ToolButton {
@@ -674,6 +809,7 @@ PlasmoidItem {
             icon.name: "configure"
             QQC2.ToolTip.visible: hovered
             QQC2.ToolTip.text: root.tr("configureWidget")
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
             onClicked: {
                 var act = Plasmoid.internalAction("configure")
                 if (act) act.trigger()
@@ -902,22 +1038,80 @@ PlasmoidItem {
                 }
             }
 
-            // Power Profiles selector
+            // Power Profiles selector + Advanced toggle button
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                visible: root.profilesAvailable
+                visible: root.profilesAvailable || root.cfgShowPowerControlsInPopup
 
-                Text {
-                    text: root.tr("powerProfileTitle")
-                    font.pixelSize: 12
-                    font.bold: true
-                    color: Kirigami.Theme.textColor
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.profilesAvailable
+                        text: root.tr("powerProfileTitle")
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: Kirigami.Theme.textColor
+                        elide: Text.ElideRight
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                        visible: !root.profilesAvailable
+                    }
+
+                    QQC2.ToolButton {
+                        id: advancedBtn
+                        visible: root.cfgShowPowerControlsInPopup
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        padding: 0
+                        checkable: true
+                        checked: root.powerAdvancedExpanded
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.text: root.tr("advancedSettingsBtn")
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                        background: Rectangle {
+                            radius: 6
+                            color: root.powerAdvancedExpanded
+                                ? Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.24)
+                                : (advancedBtn.hovered
+                                    ? Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.10)
+                                    : "transparent")
+                            border.width: root.powerAdvancedExpanded ? 1 : 0
+                            border.color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.55)
+                            Behavior on color { ColorAnimation { duration: 150 } }
+                        }
+
+                        contentItem: Item {
+                            Kirigami.Icon {
+                                anchors.centerIn: parent
+                                width: 14
+                                height: 14
+                                source: Qt.resolvedUrl("../../icons/wrench.svg")
+                                isMask: true
+                                color: root.powerAdvancedExpanded ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                            }
+                        }
+
+                        onClicked: {
+                            root.powerAdvancedExpanded = !root.powerAdvancedExpanded
+                            if (root.powerAdvancedExpanded) {
+                                root.powerTab = root.pluggedIn ? 0 : 1
+                                root.refreshPowerSettings()
+                            }
+                        }
+                    }
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
+                    visible: root.profilesAvailable
 
                     Repeater {
                         model: [
@@ -931,7 +1125,154 @@ PlasmoidItem {
                             Layout.fillWidth: true
                             text: modelData.label
                             highlighted: root.activeProfile === modelData.id
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
                             onClicked: root.setPowerProfile(modelData.id)
+                        }
+                    }
+                }
+            }
+
+            // Expandable Power Management (AC / Battery tabs on their own row)
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                visible: root.cfgShowPowerControlsInPopup && root.powerAdvancedExpanded
+
+                Text {
+                    Layout.fillWidth: true
+                    text: root.tr("powerManagementTitle")
+                    font.pixelSize: 12
+                    font.bold: true
+                    color: Kirigami.Theme.textColor
+                    elide: Text.ElideRight
+                }
+
+                // 2-tab switcher on its own row (On AC / On Battery)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    QQC2.Button {
+                        Layout.fillWidth: true
+                        text: root.tr("tabOnACShort")
+                        icon.name: "battery-charging"
+                        highlighted: root.powerTab === 0
+                        font.pixelSize: 11
+                        topPadding: 4
+                        bottomPadding: 4
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        onClicked: root.powerTab = 0
+                    }
+
+                    QQC2.Button {
+                        Layout.fillWidth: true
+                        text: root.tr("tabOnBatteryShort")
+                        icon.name: "battery-060"
+                        highlighted: root.powerTab === 1
+                        font.pixelSize: 11
+                        topPadding: 4
+                        bottomPadding: 4
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        onClicked: root.powerTab = 1
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: pmCardCol.implicitHeight + 16
+                    radius: 8
+                    color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.06)
+
+                    ColumnLayout {
+                        id: pmCardCol
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 8
+                        spacing: 6
+                        enabled: root.powerSettingsLoaded
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 2
+                            columnSpacing: 8
+                            rowSpacing: 6
+
+                            Text {
+                                text: root.tr("lidActionShortLabel")
+                                font.pixelSize: 11
+                                color: Kirigami.Theme.disabledTextColor
+                            }
+                            QQC2.ComboBox {
+                                Layout.fillWidth: true
+                                font.pixelSize: 11
+                                textRole: "text"
+                                valueRole: "value"
+                                model: root.pmLidModel
+                                currentIndex: root.indexForValue(root.pmLidModel, root.pmCurLid)
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                onActivated: function(index) {
+                                    var val = root.pmLidModel[index].value
+                                    if (root.powerTab === 0) root.pmAcLid = val
+                                    else root.pmBatLid = val
+                                    root.applyPowerSetting(root.pmActiveProfileKey, "lid", val)
+                                }
+                            }
+
+                            Text {
+                                text: root.tr("powerBtnShortLabel")
+                                font.pixelSize: 11
+                                color: Kirigami.Theme.disabledTextColor
+                            }
+                            QQC2.ComboBox {
+                                Layout.fillWidth: true
+                                font.pixelSize: 11
+                                textRole: "text"
+                                valueRole: "value"
+                                model: root.pmPowerBtnModel
+                                currentIndex: root.indexForValue(root.pmPowerBtnModel, root.pmCurBtn)
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                onActivated: function(index) {
+                                    var val = root.pmPowerBtnModel[index].value
+                                    if (root.powerTab === 0) root.pmAcBtn = val
+                                    else root.pmBatBtn = val
+                                    root.applyPowerSetting(root.pmActiveProfileKey, "powerbtn", val)
+                                }
+                            }
+
+                            Text {
+                                text: root.tr("screenOffShortLabel")
+                                font.pixelSize: 11
+                                color: Kirigami.Theme.disabledTextColor
+                            }
+                            QQC2.ComboBox {
+                                Layout.fillWidth: true
+                                font.pixelSize: 11
+                                textRole: "text"
+                                valueRole: "value"
+                                model: root.pmCurScreenOffModel
+                                currentIndex: root.indexForValue(root.pmCurScreenOffModel, root.pmCurScreenOffSec)
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                onActivated: function(index) {
+                                    var val = root.pmCurScreenOffModel[index].value
+                                    if (root.powerTab === 0) root.pmAcScreenOffSec = val
+                                    else root.pmBatScreenOffSec = val
+                                    root.applyPowerSetting(root.pmActiveProfileKey, "screenoff", val)
+                                }
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: root.pmCurLid === -1
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: 10
+                            color: Kirigami.Theme.disabledTextColor
+                            text: root.tr("lidCustomPopupHint") + " • " + (
+                                root.pmServiceStatus === "active"
+                                    ? root.tr("lidServiceActive")
+                                    : root.tr("lidServiceInactive")
+                            )
                         }
                     }
                 }

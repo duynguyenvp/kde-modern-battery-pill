@@ -108,5 +108,10 @@
         <entry name="updateIntervalSec" type="Int">
             <default>3</default>
         </entry>
+
+        <!-- Power Management Popup Controls -->
+        <entry name="showPowerControlsInPopup" type="Bool">
+            <default>true</default>
+        </entry>
     </group>
 </kcfg>

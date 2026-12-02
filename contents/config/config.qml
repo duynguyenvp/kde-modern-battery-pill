@@ -7,4 +7,9 @@ ConfigModel {
         icon: "preferences-desktop-color"
         source: "configGeneral.qml"
     }
+    ConfigCategory {
+        name: "Power Management"
+        icon: "preferences-system-power-management"
+        source: "configPower.qml"
+    }
 }

@@ -7,6 +7,17 @@ APPLETS_RC="$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
 
 echo "Đang gỡ hoàn toàn widget $WIDGET_ID..."
 
+# 0. Dọn dẹp user service xử lý gập nắp (nếu có)
+LID_SERVICE="battery-pill-lid-handler.service"
+if systemctl --user is-enabled "$LID_SERVICE" >/dev/null 2>&1 || [ -f "$HOME/.config/systemd/user/$LID_SERVICE" ]; then
+    echo "Đang tắt và xóa user service $LID_SERVICE..."
+    systemctl --user disable --now "$LID_SERVICE" >/dev/null 2>&1 || true
+    rm -f "$HOME/.config/systemd/user/$LID_SERVICE"
+    rm -f "$HOME/.local/bin/battery-pill-lid-handler.sh"
+    rm -f "$HOME/.config/battery-pill-lid.conf"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+fi
+
 # 1. Gỡ package widget qua kpackagetool6
 if kpackagetool6 --type Plasma/Applet --list 2>/dev/null | grep -qx "$WIDGET_ID"; then
     echo "Đang gỡ package $WIDGET_ID qua kpackagetool6..."
